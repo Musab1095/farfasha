@@ -137,5 +137,5 @@ setInterval(()=>{if(!room)return;const left=Math.max(0,Math.ceil((room.until-Dat
 if(room.phase==='play'&&$('time')){$('time').textContent=room.game==='seat'&&!room.seat?'':'⏱️ '+Math.min(left,90);if(room.game==='words'&&!left&&$('w0'))submit(false)}referee()},1000);
 setInterval(()=>{if(room){saveMe({seen:Date.now()});draw()}},20000);
 (async()=>{try{firebase.initializeApp(CFG);uid=(await firebase.auth().signInAnonymously()).user.uid;db=firebase.firestore();home()}
-catch(e){$('app').textContent='تعذر الاتصال. راجع ملف config.js وإعدادات Firebase.'}})();
+catch(e){console.error(e);$('app').textContent='تعذر الاتصال. سبب الخطأ: '+(e.code||'')+' '+e.message}})();
 </script></body></html>
