@@ -33,6 +33,9 @@ button{background:linear-gradient(#8f4dff,#5a1fc4)}button.o{background:linear-gr
 .chair{font-size:34px}.man{z-index:2;transition:left .15s,top .15s;font-size:11px;white-space:nowrap}.man svg{display:block;margin:auto}
 .walk .l1,.walk .l2{animation:leg .4s infinite alternate;transform-origin:20px 40px}.walk .l2{animation-direction:alternate-reverse}
 @keyframes leg{from{transform:rotate(25deg)}to{transform:rotate(-25deg)}}.lost{filter:grayscale(1);opacity:.7}
+#road{display:block;margin:auto;border-radius:14px;width:300px;height:400px}
+#joy{width:130px;height:130px;border-radius:50%;background:var(--card);border:4px solid var(--line);margin:8px auto;position:relative;touch-action:none;user-select:none}
+#knob{position:absolute;width:56px;height:56px;border-radius:50%;background:var(--a);left:33px;top:33px}
 </style></head><body><main id="app">جارٍ الاتصال…</main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -41,7 +44,7 @@ button{background:linear-gradient(#8f4dff,#5a1fc4)}button.o{background:linear-gr
 <script>
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const AV=['🦁','🐼','🦊','🐸','🐯','🦄'],FR=[['عنب','🍇'],['تفاح','🍎'],['موز','🍌'],['برتقال','🍊'],['فراولة','🍓'],['مانجو','🥭']];
-const F=['ولد','بنت','جماد','حيوان','نبات','بلاد'],G={words:'✏️ ولد بنت جماد',fruit:'🍇 الفواكه',seat:'🔥 الكرسي الساخن',chairs:'🪑 لعبة الكراسي'};
+const F=['ولد','بنت','جماد','حيوان','نبات','بلاد'],G={words:'✏️ ولد بنت جماد',fruit:'🍇 الفواكه',seat:'🔥 الكرسي الساخن',chairs:'🪑 لعبة الكراسي',race:'🏎️ سباق السيارات'};
 let db,uid,code='',room=null,P={},me={},subs=[],q=Promise.resolve(),key='',sound=true,sel=-1,began={},busy=false,ac;
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
 function beep(f=660){if(!sound)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.2)}catch(e){}}
@@ -81,10 +84,11 @@ if(p==='result')return `<div class=c style="overflow-x:auto" id=res></div>${host
 if(g==='words')return `<div class=big>حرف ${room.letter}</div><div class=big id=time></div><div id=note></div><div class=c>${F.map((f,i)=>`<input id=w${i} maxlength=20 placeholder="${f}">`).join('')}<button class=o id=done>انتهيت ✋</button></div>`;
 if(g==='fruit')return `<div class=c id=list></div><p id=note style="text-align:center"></p><div class=row id=hand></div><div class=row><button id=pass>مرّر لليمين ➡️</button><button class=o id=claim>كشف أوراقي</button></div>`;
 if(g==='chairs')return `<div class=c style="text-align:center"><h3 id=info></h3><div class=arena id=arena dir=ltr></div><button class=o id=sit>اجلس 🪑</button><div id=nx></div></div>${host()?'<button id=back>إنهاء اللعبة</button>':''}`;
+if(g==='race')return `<div class=c style="text-align:center"><h3 id=info></h3><canvas id=road width=300 height=400></canvas><div id=joy dir=ltr><div id=knob></div></div><div id=nx></div></div>${host()?'<button id=back>إنهاء اللعبة</button>':''}`;
 return `<div id=wheel></div><div class=c style="text-align:center;border:3px solid var(--b)"><div class=big>🪑🔥</div><h2 id=who></h2><div id=ctl></div></div><div id=form></div><div id=log></div>${host()?'<button id=back>إنهاء اللعبة</button>':''}`}
 function put(i,h){const e=$(i);if(e&&e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h}}
 function draw(){if(!room||!P[uid]&&!me.name)return;
-const k=[room.phase,room.game,room.round,room.host,room.phase==='play'&&room.game==='seat'?room.seat:'',room.game==='chairs'?room.turn+room.stage:''].join();
+const k=[room.phase,room.game,room.round,room.host,room.phase==='play'&&room.game==='seat'?room.seat:'',/chairs|race/.test(room.game)?room.turn+room.stage:''].join();
 if(k!==key){key=k;sel=-1;$('app').innerHTML=screen()+'<button id=leave>مغادرة</button>';wire();if(room.phase==='play'){t0=Date.now();blown=false;began[room.round]=Date.now();beep(520)}
 if(room.phase==='result')beep(990);
 if(room.game==='words'&&me.sub?.r===room.round){F.forEach((f,i)=>{if($('w'+i)){$('w'+i).value=me.sub.a[i];$('w'+i).disabled=true}});if($('done'))$('done').disabled=true}}
@@ -96,7 +100,7 @@ if(room.game==='words')put('note',room.order.map((i,n)=>`<div class=c>🔔 ${n+1
 if(room.game==='fruit'){const h=room.hands[uid]||[],sent=me.pass?.r===room.round&&me.pass?.t===room.turn;
 put('hand',h.map((c,i)=>`<button class="f ${i===sel?'s':''}" data-i=${i} data-t=${room.turn}>${FR[c][1]}<small>${FR[c][0]}</small></button>`).join(''));
 $('hand').querySelectorAll('button').forEach(b=>b.onclick=()=>{sel=+b.dataset.i;draw()});$('pass').disabled=sent;put('note',sent?'بانتظار الباقين…':'اختر بطاقة ثم مرّرها')}
-if(room.game==='seat')seat();if(room.game==='chairs')chairs()}}
+if(room.game==='seat')seat();if(room.game==='chairs')chairs();if(room.game==='race')race()}}
 let t0=0,blown=false,tick=0;
 const sat=()=>room.stage==='shown'?room.sat:room.alive.filter(i=>P[i]?.sit?.r===room.round&&P[i].sit.t===room.turn).sort((a,b)=>P[a].sit.ms-P[b].sit.ms).slice(0,room.alive.length-1);
 function person(i,n){const f=P[i]?.g==='f',c=['#7a3cf0','#e0362f','#0a9d8f','#d6336c','#c77c02','#2563c9'][n%6];
@@ -120,6 +124,39 @@ move()}
 const music=()=>5000+Math.random()*7000|0;
 setInterval(()=>{if(!room||room.phase!=='play'||room.game!=='chairs'||!$('arena'))return;
 if(room.stage==='run'){if(Date.now()<t0+room.dur){if(++tick%5===0)beep([523,659,784,659][tick/5%4])}else if(!blown){blown=true;beep(2300);setTimeout(()=>beep(2600),180)}}move()},60);
+const CAR=['#e0362f','#2563c9','#f5b700','#1a9d4a','#8b3ff0','#ff7a1a'],CN=['أحمر','أزرق','أصفر','أخضر','بنفسجي','برتقالي'];
+const ST=[['المدينة','#7b8794','#3b3f46','🏢'],['الصحراء','#e2b866','#57504a','🌵'],['النيل','#3f9fd8','#4a4a55','⛵'],['الغابة','#2f7d42','#4b443c','🌳'],['الليل','#14163a','#2c2c38','🌟'],['الجبل','#8c7b6b','#46464c','⛰️']];
+const SEG=1000,LEN=6000;let car={d:0,x:0,v:0},joy={x:0,y:0},shownD={},last=0,sentAt=0,carKey='';
+const mid=d=>150+[25,45,60,40,55,70][Math.min(5,d/SEG|0)]*Math.sin(d/190)*Math.min(1,(d%SEG)/200,(SEG-d%SEG)/200);
+const cone=k=>({d:k*330,x:((k*73)%5-2)*26});
+function drawCar(c,x,y,col){c.fillStyle='#111';for(const a of[-14,9])for(const b of[-18,8])c.fillRect(x+a,y+b,5,11);c.fillStyle=col;c.beginPath();c.roundRect?c.roundRect(x-11,y-23,22,44,8):c.rect(x-11,y-23,22,44);c.fill();c.fillStyle='#cfefff';c.fillRect(x-7,y-10,14,9);c.fillRect(x-7,y+9,14,5)}
+function paint(){const cv=$('road'),c=cv.getContext('2d'),I=room.ids;
+for(let y=0;y<400;y+=8){const d=Math.max(0,car.d+(320-y)),n=Math.min(5,d/SEG|0),S=ST[n],m=mid(d);c.fillStyle=S[1];c.fillRect(0,y,300,9);c.fillStyle=(d/40|0)%2?'#fff':'#d33';c.fillRect(m-86,y,172,9);c.fillStyle=S[2];c.fillRect(m-78,y,156,9);if((d/50|0)%2){c.fillStyle='#ffd83d';c.fillRect(m-2,y,4,9)}}
+c.font='28px serif';c.textAlign='center';const Y=d=>320-(d-car.d);
+for(let d=Math.floor(car.d/170)*170-170;d<car.d+400;d+=170)if(d>0)c.fillText(ST[Math.min(5,d/SEG|0)][3],(d/170)%2?28:272,Y(d));
+for(let k=1;k*330<LEN;k++){const o=cone(k);c.fillText('🚧',mid(o.d)+o.x,Y(o.d)+10)}
+for(let n=0;n<13;n++)for(let j=0;j<2;j++){c.fillStyle=(n+j)%2?'#000':'#fff';c.fillRect(mid(LEN)-78+n*12,Y(LEN)+j*12,12,12)}
+I.forEach((i,n)=>{if(i===uid)return;const p=P[i]?.pos;if(!p||p.r!==room.round||p.t!==room.turn)return;shownD[i]=shownD[i]??p.d;shownD[i]+=(p.d-shownD[i])*.12;const d=shownD[i];c.globalAlpha=.85;drawCar(c,mid(d)+p.x,Y(d),CAR[n]);c.globalAlpha=1;c.font='12px Cairo';c.fillStyle='#fff';c.fillText(P[i].name,mid(d)+p.x,Y(d)-28)});
+drawCar(c,mid(car.d)+car.x,320,CAR[I.indexOf(uid)]||'#999');
+const wait=t0+3000-Date.now();if(wait>0){c.font='800 80px Cairo';c.fillStyle='#fff';c.fillText(Math.ceil(wait/1000),150,190)}}
+function race(){const I=room.ids,shown=room.stage==='shown',k=room.round+':'+room.turn;
+if(carKey!==k){carKey=k;const p=me.pos?.r===room.round&&me.pos.t===room.turn?me.pos:null;car={d:p?.d||0,x:p?.x||0,v:0};shownD={};joy={x:0,y:0}}
+$('road').hidden=$('joy').hidden=shown;
+const j=$('joy');if(!j.dataset.b){j.dataset.b=1;const set=(x,y)=>{joy={x,y};$('knob').style.transform=`translate(${x*40}px,${y*40}px)`};
+j.onpointermove=e=>{if(!j.hasPointerCapture(e.pointerId))return;const b=j.getBoundingClientRect(),x=(e.clientX-b.left-65)/45,y=(e.clientY-b.top-65)/45,m=Math.max(1,Math.hypot(x,y));set(x/m,y/m)};
+j.onpointerdown=e=>{j.setPointerCapture(e.pointerId);j.onpointermove(e)};j.onpointerup=j.onpointercancel=()=>set(0,0)}
+put('nx',shown?`<h3>ترتيب الجولة ${room.turn+1}</h3>${room.last.map((i,n)=>`<div>${n+1}. ${nm(i)} — ${room.times[i][room.turn]||'لم يكمل'}</div>`).join('')}${host()?`<button id=nxt>${room.turn<2?'الجولة التالية':'النتيجة النهائية 🏆'}</button>`:'<p>بانتظار المضيف…</p>'}`:'');
+if($('nxt'))$('nxt').onclick=()=>room.turn<2?setRoom({turn:room.turn+1,stage:'run',end:0}):setRoom({phase:'result'})}
+function step(){if(!room||room.phase!=='play'||room.game!=='race'||room.stage!=='run'||!$('road'))return;
+const now=Date.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+if(now>t0+3000&&car.d<LEN&&room.ids.includes(uid)){const off=Math.abs(car.x)>68,top=off?90:joy.y<-.3?330:joy.y>.3?90:230;
+car.v+=(top-car.v)*Math.min(1,dt*2);car.x=Math.max(-100,Math.min(100,car.x+joy.x*170*dt));const old=car.d;car.d+=car.v*dt;
+for(let n=1;n*330<LEN;n++){const o=cone(n);if(old<o.d&&car.d>=o.d&&Math.abs(car.x-o.x)<22){car.v=40;beep(180)}}
+if(car.d>=LEN){car.d=LEN;beep(1200);saveMe({fin:{r:room.round,t:room.turn,ms:now-t0-3000},pos:{r:room.round,t:room.turn,d:LEN,x:car.x}})}
+else if(now-sentAt>500){sentAt=now;saveMe({pos:{r:room.round,t:room.turn,d:Math.round(car.d),x:Math.round(car.x)}})}}
+$('info').textContent=`الجولة ${room.turn+1} من 3 — ${ST[Math.min(5,car.d/SEG|0)][0]} — سيارتك: ${CN[room.ids.indexOf(uid)]||'—'}${car.d>=LEN?' 🏁':''}`;paint()}
+setInterval(step,33);
+onkeydown=onkeyup=e=>{const v=e.type==='keydown'?1:0;if(e.key==='ArrowLeft')joy.x=-v;if(e.key==='ArrowRight')joy.x=v;if(e.key==='ArrowUp')joy.y=-v;if(e.key==='ArrowDown')joy.y=v};
 function seat(){const I=room.ids,s=room.seat,w=$('wheel'),C=['#7a3cf0','#ff6b4a','#0a9d8f','#d6336c','#c77c02','#2563c9'],d=360/I.length;
 if(!w.dataset.s){w.dataset.s=1;w.style.background=`conic-gradient(${I.map((_,n)=>`${C[n]} ${n*d}deg ${(n+1)*d}deg`)})`;w.innerHTML=I.map((i,n)=>`<span style="transform:rotate(${(n+.5)*d}deg)">${nm(i)}</span>`).join('');
 if(s){setTimeout(()=>w.style.transform=`rotate(${1440-(I.indexOf(s)+.5)*d}deg)`,50);for(let n=0;n<12;n++)setTimeout(()=>beep(300+n*30),n*220)}}
@@ -137,8 +174,11 @@ $('send').onclick=()=>{const t=$('tx').value.trim();if(!t)return;if(s===uid){if(
 let reply='';
 function results(){const I=[...room.ids].sort((a,b)=>(room.score[b]||0)-(room.score[a]||0));
 if(room.game==='chairs')return put('res',`<h2 style="text-align:center">🏆 الفائز ${nm(room.winner)}</h2><div style="text-align:center">${person(room.winner,room.ids.indexOf(room.winner))}</div>`);
+if(room.game==='race'){const O=[...room.ids].sort((a,b)=>(room.score[b]||0)-(room.score[a]||0)||tot(a)-tot(b));
+return put('res',`<h2>🏆 الفائز ${nm(O[0])}</h2><table><tr><th>الترتيب<th>اللاعب<th>السيارة<th>ج1<th>ج2<th>ج3<th>النقاط</tr>${O.map((i,n)=>`<tr><td>${n+1}<td>${nm(i)}<td style="color:${CAR[room.ids.indexOf(i)]}">${CN[room.ids.indexOf(i)]}${room.times[i].map(t=>'<td>'+(t?t+'ث':'—')).join('')}<td>${room.score[i]||0}`).join('')}</table>`)}
 if(room.game==='fruit')return put('res',`<h2>🏆 فاز ${nm(room.winner)}</h2><div class=big>${room.hands[room.winner].map(c=>FR[c][1]).join('')}</div>`);
 put('res',`<table><tr><th>الترتيب<th>اللاعب${F.map(f=>'<th>'+f).join('')}<th>الوقت<th>الجولة<th>المجموع</tr>${I.map((i,n)=>{const s=P[i]?.sub?.r===room.round?P[i].sub:null;return `<tr><td>${n+1}<td>${nm(i)}${F.map((_,j)=>'<td>'+esc(s?(ok(s.a[j])?s.a[j]:s.a[j]?'❌ '+s.a[j]:'—'):'—')).join('')}<td>${s?.full?esc(s.s)+'ث':'—'}<td>${room.pts[i]||0}<td>${room.score[i]||0}`}).join('')}</table>`)}
+const tot=i=>room.times[i].reduce((a,t)=>a+(t||999),0);
 const norm=s=>String(s||'').trim().replace(/[أإآ]/g,'ا').replace(/^ال(?=.{2})/,'');
 const ok=w=>{const t=String(w||'').trim().replace(/[أإآ]/g,'ا');return t.length>1&&(t[0]===room.letter||norm(t)[0]===room.letter)};
 function submit(full){if(me.sub?.r===room.round)return;const a=F.map((_,i)=>$('w'+i).value.trim());
@@ -150,6 +190,7 @@ const x={ids:I,phase:'play',round:room.round+1,order:[],turn:0};
 if(g==='words'){const L='ابتجحخدرزسشصطعغفقكلمنهوي';let l;do l=L[Math.random()*L.length|0];while(l===room.letter);Object.assign(x,{letter:l,until:Date.now()+90000,pts:{}})}
 if(g==='fruit'){let d;do d=shuffle(I.flatMap((_,f)=>[f,f,f,f]));while(I.some((_,n)=>new Set(d.slice(n*4,n*4+4)).size===1));x.hands=Object.fromEntries(I.map((i,n)=>[i,d.slice(n*4,n*4+4)]))}
 if(g==='chairs')Object.assign(x,{alive:I,dur:music(),stage:'run',sat:[],loser:''});
+if(g==='race')Object.assign(x,{stage:'run',score:{},times:Object.fromEntries(I.map(i=>[i,[0,0,0]])),last:[],end:0});
 if(g==='seat')Object.assign(x,{seat:'',queue:[],del:[]});setRoom(x)}
 function wire(){const on=(i,f)=>$(i)&&($(i).onclick=f);
 on('leave',leave);on('ready',()=>saveMe({ready:!me.ready}));on('start',begin);on('back',()=>setRoom({phase:'lobby'}));
@@ -167,6 +208,10 @@ if(room.game==='fruit'){const w=I.find(i=>P[i]?.claim?.r===room.round&&new Set(r
 if(I.every(i=>P[i]?.pass?.r===room.round&&P[i].pass.t===room.turn)){const h=JSON.parse(JSON.stringify(room.hands)),out=I.map(i=>h[i].splice(P[i].pass.i,1)[0]);I.forEach((_,n)=>h[I[(n+1)%I.length]].push(out[n]));setRoom({hands:h,turn:room.turn+1})}}
 if(room.game==='chairs'&&room.stage==='run'){const A=room.alive,got=A.filter(i=>P[i]?.sit?.r===room.round&&P[i].sit.t===room.turn);
 if(got.length===A.length||Date.now()>t0+room.dur+6000){const S=sat(),rest=A.filter(i=>!S.includes(i)),out=rest[Math.random()*rest.length|0];setRoom({stage:'shown',sat:S,loser:out,alive:A.filter(i=>i!==out)})}}
+if(room.game==='race'&&room.stage==='run'){const f=i=>{const x=P[i]?.fin;return x&&x.r===room.round&&x.t===room.turn?x.ms:0},got=I.filter(f);
+if(got.length&&!room.end)return setRoom({end:Date.now()+15000});
+if(got.length===I.length||(room.end&&Date.now()>room.end)||Date.now()>t0+120000){const O=[...I].sort((a,b)=>(f(a)||1e9)-(f(b)||1e9)),score={...room.score},times=JSON.parse(JSON.stringify(room.times));
+O.forEach((i,n)=>{if(f(i)){score[i]=(score[i]||0)+6-n;times[i][room.turn]=Math.round(f(i)/100)/10}else score[i]=score[i]||0});setRoom({stage:'shown',score,times,last:O,end:0})}}
 if(room.game==='seat'&&room.seat&&P[room.seat]?.end===room.round)setRoom({seat:''})}
 setInterval(()=>{if(!room)return;const left=Math.max(0,Math.ceil((room.until-Date.now())/1000));
 if(room.phase==='play'&&$('time')){$('time').textContent=room.game==='seat'&&!room.seat?'':'⏱️ '+Math.min(left,90);if(room.game==='words'&&!left&&$('w0'))submit(false)}referee()},1000);
